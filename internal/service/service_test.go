@@ -134,6 +134,56 @@ func TestInvalidWindowAndInspectionLeavePlanUnchanged(t *testing.T) {
 	}
 }
 
+func TestWrongItemOrderLeavesPlanUnchanged(t *testing.T) {
+	svc, _, _ := newTestService()
+	lh, _ := svc.RegisterLighthouse("灯塔一号", 1, 30)
+	plan, _ := svc.CreatePlan(lh.ID, domain.PriorityNormal, time.Now().Add(24*time.Hour))
+	start := time.Now().Add(1 * time.Hour)
+	end := start.Add(2 * time.Hour)
+	if err := svc.OccupyWindow(plan.ID, start, end); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.StartPlan(plan.ID); err != nil {
+		t.Fatal(err)
+	}
+
+	// 计划刚启动，检查尚未完成时误提交清洁：接口返回作业顺序错误，
+	// 但失败请求不得偷偷推进任何作业状态。
+	err := svc.CompleteItem(plan.ID, domain.ItemTypeClean)
+	if !errors.Is(err, store.ErrWrongItemOrder) {
+		t.Fatalf("expected ErrWrongItemOrder, got %v", err)
+	}
+	got, _ := svc.GetPlan(plan.ID)
+	if got.Status != domain.PlanStatusInProgress {
+		t.Fatalf("expected in_progress after failure, got %s", got.Status)
+	}
+	for _, it := range got.Items {
+		if it.Status != domain.ItemStatusPending || !it.CompletedAt.IsZero() {
+			t.Fatalf("failed complete must not advance any item, got %+v", it)
+		}
+	}
+
+	// 失败后正常的检查、清洁、校准顺序仍可继续完成。
+	if err := svc.CompleteItem(plan.ID, domain.ItemTypeCheck); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.CompleteItem(plan.ID, domain.ItemTypeClean); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.CompleteItem(plan.ID, domain.ItemTypeCalibrate); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = svc.GetPlan(plan.ID)
+	if got.Status != domain.PlanStatusReadyForInspection {
+		t.Fatalf("expected ready_for_inspection, got %s", got.Status)
+	}
+	for _, it := range got.Items {
+		if it.Status != domain.ItemStatusDone || it.CompletedAt.IsZero() {
+			t.Fatalf("expected all items done, got %+v", it)
+		}
+	}
+}
+
 func TestReplaceAtomicity(t *testing.T) {
 	svc, st, _ := newTestService()
 	lh, _ := svc.RegisterLighthouse("灯塔一号", 1, 30)

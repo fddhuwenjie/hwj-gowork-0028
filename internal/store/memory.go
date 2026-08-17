@@ -195,16 +195,17 @@ func (s *MemoryStore) CompleteItem(planID, itemType string, now time.Time) error
 	if next == "" {
 		return ErrInvalidState
 	}
+	// 校验作业顺序：请求的作业类型必须与当前待完成的下一项一致。
+	// 顺序不符时直接拒绝，绝不能先推进作业状态再报错，否则失败请求会留下副作用。
+	if next != itemType {
+		return ErrWrongItemOrder
+	}
 	for i := range plan.Items {
 		if plan.Items[i].Status == domain.ItemStatusPending {
 			plan.Items[i].Status = domain.ItemStatusDone
 			plan.Items[i].CompletedAt = now
 			break
 		}
-	}
-	if next != itemType {
-		s.plans[plan.ID] = plan
-		return ErrWrongItemOrder
 	}
 	if itemType == domain.ItemTypeCalibrate {
 		plan.Status = domain.PlanStatusReadyForInspection
