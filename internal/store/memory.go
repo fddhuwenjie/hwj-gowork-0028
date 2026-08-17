@@ -195,16 +195,15 @@ func (s *MemoryStore) CompleteItem(planID, itemType string, now time.Time) error
 	if next == "" {
 		return ErrInvalidState
 	}
+	if next != itemType {
+		return ErrWrongItemOrder
+	}
 	for i := range plan.Items {
 		if plan.Items[i].Status == domain.ItemStatusPending {
 			plan.Items[i].Status = domain.ItemStatusDone
 			plan.Items[i].CompletedAt = now
 			break
 		}
-	}
-	if next != itemType {
-		s.plans[plan.ID] = plan
-		return ErrWrongItemOrder
 	}
 	if itemType == domain.ItemTypeCalibrate {
 		plan.Status = domain.PlanStatusReadyForInspection
