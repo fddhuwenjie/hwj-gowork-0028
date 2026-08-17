@@ -308,7 +308,7 @@ func (s *MemoryStore) ListImpactingPlans() []domain.MaintenancePlan {
 	for _, p := range s.plans {
 		switch p.Status {
 		case domain.PlanStatusScheduled, domain.PlanStatusInProgress,
-			domain.PlanStatusReadyForInspection:
+			domain.PlanStatusReadyForInspection, domain.PlanStatusCalibration:
 			result = append(result, clonePlan(p))
 		}
 	}
