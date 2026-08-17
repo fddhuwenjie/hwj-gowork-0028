@@ -147,9 +147,7 @@ func (s *MemoryStore) OccupyWindow(planID string, start, end time.Time) error {
 	// 检查窗口重叠
 	windows := make([]domain.DutyWindow, 0)
 	for _, w := range s.windows {
-		if w.LighthouseID == plan.LighthouseID {
-			windows = append(windows, w)
-		}
+		windows = append(windows, w)
 	}
 	newWindow := domain.DutyWindow{LighthouseID: plan.LighthouseID, Start: start, End: end}
 	if domain.IsOverlappingAny(newWindow, windows) {
