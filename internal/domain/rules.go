@@ -40,7 +40,7 @@ func ApplyInspectionResult(plan *MaintenancePlan, inspection CompletionInspectio
 	} else {
 		plan.Status = PlanStatusCalibration
 		for i := range plan.Items {
-			if plan.Items[i].Type == ItemTypeCalibrate {
+			if plan.Items[i].Type == ItemTypeClean || plan.Items[i].Type == ItemTypeCalibrate {
 				plan.Items[i].Status = ItemStatusPending
 				plan.Items[i].CompletedAt = time.Time{}
 			}
