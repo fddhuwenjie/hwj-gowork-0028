@@ -144,10 +144,12 @@ func (s *MemoryStore) OccupyWindow(planID string, start, end time.Time) error {
 	if plan.WindowID != "" {
 		return ErrInvalidState
 	}
-	// 检查窗口重叠
+	// 检查窗口重叠（仅同一灯塔，不同灯塔的窗口彼此独立）
 	windows := make([]domain.DutyWindow, 0)
 	for _, w := range s.windows {
-		windows = append(windows, w)
+		if w.LighthouseID == plan.LighthouseID {
+			windows = append(windows, w)
+		}
 	}
 	newWindow := domain.DutyWindow{LighthouseID: plan.LighthouseID, Start: start, End: end}
 	if domain.IsOverlappingAny(newWindow, windows) {

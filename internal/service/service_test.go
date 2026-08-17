@@ -101,6 +101,44 @@ func TestOccupyOverlapFailsStateUnchanged(t *testing.T) {
 	}
 }
 
+func TestOccupySameSlotDifferentLighthousesIndependent(t *testing.T) {
+	svc, st, _ := newTestService()
+	lh1, _ := svc.RegisterLighthouse("灯塔一号", 1, 30)
+	lh2, _ := svc.RegisterLighthouse("灯塔二号", 2, 30)
+	plan1, _ := svc.CreatePlan(lh1.ID, domain.PriorityNormal, time.Now().Add(24*time.Hour))
+	plan2, _ := svc.CreatePlan(lh2.ID, domain.PriorityNormal, time.Now().Add(25*time.Hour))
+
+	// 两座不同灯塔占用完全相同的时间段，应彼此独立、不冲突
+	start := time.Now().Add(1 * time.Hour)
+	end := start.Add(2 * time.Hour)
+	if err := svc.OccupyWindow(plan1.ID, start, end); err != nil {
+		t.Fatalf("first lighthouse occupy failed: %v", err)
+	}
+	if err := svc.OccupyWindow(plan2.ID, start, end); err != nil {
+		t.Fatalf("second lighthouse occupy same slot should not conflict, got %v", err)
+	}
+
+	got2, _ := svc.GetPlan(plan2.ID)
+	if got2.Status != domain.PlanStatusScheduled || got2.WindowID == "" {
+		t.Fatalf("second plan should be scheduled, got status=%s window=%q", got2.Status, got2.WindowID)
+	}
+
+	// 同一灯塔内仍应保留重叠限制
+	plan3, _ := svc.CreatePlan(lh1.ID, domain.PriorityNormal, time.Now().Add(26*time.Hour))
+	err := svc.OccupyWindow(plan3.ID, start.Add(1*time.Hour), end.Add(1*time.Hour))
+	if !errors.Is(err, store.ErrWindowOverlap) {
+		t.Fatalf("same lighthouse overlap should still be rejected, got %v", err)
+	}
+
+	// 每座灯塔各自恰好一个窗口
+	if got := len(st.ListWindowsByLighthouse(lh1.ID)); got != 1 {
+		t.Fatalf("lighthouse 1 expected 1 window, got %d", got)
+	}
+	if got := len(st.ListWindowsByLighthouse(lh2.ID)); got != 1 {
+		t.Fatalf("lighthouse 2 expected 1 window, got %d", got)
+	}
+}
+
 func TestInvalidWindowAndInspectionLeavePlanUnchanged(t *testing.T) {
 	svc, _, _ := newTestService()
 	lh, _ := svc.RegisterLighthouse("灯塔一号", 1, 30)
