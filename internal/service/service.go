@@ -99,8 +99,8 @@ func (s *Service) GetOverdueSummary() ([]OverdueSummaryGroup, error) {
 		}
 		group.Count++
 		group.TotalOverdueSeconds += seconds
-		if seconds > group.MaxOverdueSeconds {
-			group.MaxOverdueSeconds = seconds
+		if group.TotalOverdueSeconds > group.MaxOverdueSeconds {
+			group.MaxOverdueSeconds = group.TotalOverdueSeconds
 		}
 	}
 	levels := make([]int, 0, len(summaryMap))
